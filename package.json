@@ -1,0 +1,22 @@
+{
+  "name": "nightshift",
+  "version": "1.0.0",
+  "description": "Co-op first-person survival horror for the browser (1-8 players): authoritative Node/WebSocket server, Three.js client, EN/RU/KK.",
+  "private": true,
+  "type": "module",
+  "main": "server/server.js",
+  "scripts": {
+    "test": "node --test test/server.test.mjs",
+    "start": "node server/server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "three": "^0.187.0",
+    "ws": "^8.23.2"
+  }
+}

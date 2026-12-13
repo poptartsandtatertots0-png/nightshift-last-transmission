@@ -1,0 +1,115 @@
+# NIGHTSHIFT: LAST TRANSMISSION
+
+A co-op, first-person survival horror game for the browser, for 1–8 players (designed for 4–8). It plays on desktop and mobile. The server is authoritative: it owns every position, monster and objective, and clients only send inputs.
+
+Your night-shift crew is trapped in a district where a radio signal turns listeners into *things*. To get out, you restore power by repairing 3 generators. Then the crew votes to **TRANSMIT** the recording to the world or **JAM** it forever. After the vote, you reach the exit.
+
+![Lobby](docs/screenshots/lobby.jpg)
+
+| The Listener and the Static Man | CCTV in infrared |
+|---|---|
+| ![The Listener and the Static Man](docs/screenshots/monsters.jpg) | ![CCTV in infrared](docs/screenshots/cctv.jpg) |
+
+There is also a [mobile screenshot in Russian](docs/screenshots/mobile-ru.jpg).
+
+## Run it
+
+```bash
+npm install
+npm start            # http://localhost:8080  (PORT=xxxx to change)
+```
+
+To play with friends, open the page on several devices on the same network (`http://<your-ip>:8080`). One player creates a room. The others type its 4-character code or open the copied link (`?room=ABCD`).
+
+## Tests
+
+```bash
+npm test             # server + simulation tests (6 tests)
+node test/e2e.mjs    # 2 real Chromium players (desktop + mobile emulation) through the UI
+```
+
+`npm test` covers the following:
+- Every map is valid and fully reachable.
+- Collision and line of sight work.
+- Lobby, map select and host-only start work.
+- Joining after the start is refused.
+- Authoritative movement works, including a speed-hack clamp.
+- When the host disconnects, host migration happens, and the old host can resume mid-game with a token.
+- Chat works.
+- The generator → vote → exit flow works.
+- Each ending is reachable.
+- The Listener follows noise, the Static Man freezes when watched, and locker hiding and reviving work.
+
+The e2e test covers the following:
+- Two browsers join through the real UI, one desktop and one mobile in Russian.
+- Keyboard movement and prediction match the server.
+- The touch joystick works.
+- Flashlight and throw actions work.
+- CCTV, chat, and reloading a page mid-game (the player resumes as the same character) work.
+
+## Controls
+
+| Desktop | Action | Mobile |
+|---|---|---|
+| WASD / mouse | move / look | left stick / drag right side |
+| Shift | sprint (stamina) | RUN (toggle) |
+| C / Ctrl | crouch (silent) | CROUCH (toggle) |
+| E or left mouse (hold) | use: repair, revive, hide, read, pick up | USE |
+| F | flashlight (battery) | LIGHT |
+| G / right mouse | throw bottle (noise lure) | THROW |
+| Tab, ← → | CCTV at a console | CCTV |
+| Enter | text chat | 💬 |
+| 1–4 | quick calls (Help / Monster / Here / Run), pinged on the minimap | ! |
+| T / J | vote Transmit / Jam | tap |
+| ← → / Space | switch the spectated player after death | – |
+
+## Features
+
+- **Multiplayer:** Rooms have 4-character codes and invite links. The lobby has ready states, a host map picker and a kick button. If the host leaves, the host role migrates to another player. If a player drops mid-game, they keep their body for 90 s and can rejoin by refreshing (a token is kept in the tab's session storage). The server runs at 20 Hz. Clients predict their own movement and reconcile with the server. Movement time is limited by a budget, which defeats speed hacks.
+- **5 maps:** Old City (open sky), Research Facility, Metro Line 3, Hospital No. 9 and Industrial District. Each map has its own palette, fog and monster mix.
+- **5 monsters with distinct senses and sounds:**
+  - **Listener:** blind and hunts by noise. Sprinting, generators, reviving and bottles all make noise, and crouching is silent.
+  - **Crawler:** hunts by sight. Its sight range shrinks when you crouch or turn your light off. It loses you if you hide in a locker or break line of sight.
+  - **Static Man:** moves only while no living player is looking at it.
+  - **Shade:** drawn to the dark. A flashlight beam burns it and makes it flee, and it teleports away if burned long enough.
+  - **Mimic:** looks like a teammate on radar, sends fake radio calls, and strikes only players who are alone.
+- **Systems:**
+  - stamina and exhaustion
+  - a flashlight battery that drains while on and recharges while off
+  - lockers for hiding
+  - throwable bottles that respawn
+  - a downed state with a 35 s bleed-out, during which a teammate can revive you
+  - spectating after death or escape
+  - a proximity radar (shows the Mimic as a friend, and dies if you JAM)
+  - a shared fog-of-war minimap
+  - CCTV with an infrared view
+  - text chat and quick calls
+- **Story and endings:** Each map has 3 transmission logs (15 in total). The crew's vote changes the rest of the run. TRANSMIT makes monsters 30% faster and turns every player into a periodic noise beacon. JAM disables radar. There are 5 endings: *The Signal*, *Silence*, *The Truth* (jam the signal and read every log), *Dead Air* and *Lost Shift*.
+- **Audio:** All audio is generated by the code in the browser (no audio files) and positioned in 3D (HRTF). It includes a looping sound per monster type, footsteps, a heartbeat and a drone that rise as danger nears, and one-off sounds such as breaking glass, radio squelch and the Mimic's fake calls.
+- **Localization:** English, Russian and Kazakh, covering the UI, monster hints, all 15 logs and all endings.
+- **Mobile:** touch controls, a layout for touch screens, and adaptive render resolution that drops when frames are slow.
+
+## Layout
+
+```
+server/server.js   HTTP static hosting, WebSocket rooms, lobby, reconnection, tick loop
+server/game.js     authoritative simulation: players, objectives, vote, endings, snapshots
+server/ai.js       monster behaviour
+shared/            code shared by server and client: physics/collision/LOS, maps, interaction rules, i18n
+public/            client: index.html, style.css, js/main.js (UI, net, input, prediction, HUD),
+                   js/world.js (Three.js scene), js/audio.js (procedural audio)
+test/              node:test suite and Playwright e2e
+```
+
+The only runtime dependencies are `ws` and `three`. Everything else is plain ES modules with no build step.
+
+## Known limitations
+
+- **Voice chat:** none. Only text chat and quick calls exist (no proximity voice and no WebRTC).
+- **Art:** all models are made of simple shapes and all textures are generated in code. There are no animations made by an artist, and nothing is downloaded.
+- **Performance:** frame rate has not been measured on real GPUs or phones. The automated tests run on a software renderer at about 5 fps, which shows nothing about real-device speed. Adaptive resolution is in place, but nobody has tested it on a real phone.
+- **Balance:** monster speeds and timers are first-pass values that no playtest has checked. Nobody has played a full match with 4–8 humans yet.
+- **Not persistent:** rooms live in server memory. Restarting the server ends every game, and there is no account system and no saved progress.
+- **Pointer lock:** desktop mouse-look needs pointer lock. Where pointer lock is blocked, you can drag with the mouse held down to look.
+- **The test hook:** a dev command (teleport and freeze monsters) is available only when the server is started with `NS_DEV=1`. Leave it off in production.
+- **Deployment:** none yet. Any host that runs Node 18+ and supports WebSockets will work.
